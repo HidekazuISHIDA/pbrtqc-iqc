@@ -98,6 +98,8 @@ def environment() -> dict:
 def run(selected=None, log_name="run_log.json"):
     """Run the given step ids (default: all, in order). Returns the run log."""
     todo = [s for s in steps() if selected is None or s[0] in selected]
+    if not (selected == ["synthetic"]) and (probs := C.check_inputs()):
+        raise SystemExit("not started:\n  - " + "\n  - ".join(probs))
     log_path = C.WORK / log_name
     log = dict(profile=C.PROFILE, started=dt.datetime.now().isoformat(timespec="seconds"), environment=environment(), steps=[])
     env = dict(os.environ, PBRTQC_PROFILE=C.PROFILE)

@@ -15,6 +15,7 @@ Raw files are only read, never written. Derived files (pseudonymised cache, resu
 from __future__ import annotations
 import json
 import os
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,9 +24,13 @@ LOCAL = ROOT / "pbrtqc.local.json"
 
 def _local() -> dict:
     try:
-        return json.loads(LOCAL.read_text(encoding="utf-8"))
+        d = json.loads(LOCAL.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return {}
+    for k in ("lis_raw_dir", "qc_raw_file", "reference_tables"):   # paths pasted from Terminal: "Mobile\ Documents", "com\~apple"
+        if isinstance(d.get(k), str):
+            d[k] = re.sub(r"\\([ ~()&'])", r"\1", d[k].strip().strip('"').strip("'"))
+    return d
 
 
 LOCAL_CFG = _local()
@@ -49,6 +54,23 @@ TABLES = WORK / "tables"            # aggregate result tables
 MONITOR = WORK / "monitor"          # data for the monitoring screen
 for _p in (PROCESSED, TABLES, MONITOR):
     _p.mkdir(parents=True, exist_ok=True)
+
+
+def check_inputs() -> list[str]:
+    """Problems that would make a run meaningless (empty list = ready)."""
+    probs = []
+    saved = _local().get("profile", "demo")
+    if not os.environ.get("PBRTQC_PROFILE") and saved != PROFILE:
+        probs.append(f"pbrtqc.local.json says profile={saved}, but this Python session loaded profile={PROFILE}: "
+                     "restart the kernel (Jupyter) and run again")
+    if PROFILE == "real":
+        if not LIS_RAW.is_dir():
+            probs.append(f"LIS folder not found: {LIS_RAW}")
+        elif not (list(LIS_RAW.glob("*.xlsx")) + list(LIS_RAW.glob("*.csv"))):
+            probs.append(f"no *.xlsx / *.csv in the LIS folder: {LIS_RAW}")
+        if not QC_RAW.is_file():
+            probs.append(f"QC file not found: {QC_RAW}")
+    return probs
 
 
 def describe() -> str:
