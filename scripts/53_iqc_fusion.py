@@ -221,10 +221,8 @@ for it in ITEMS:
                 bg[s][j] = bg[f"PB:{s}"][j] = bool(np.isfinite(h) and h0[j][c1] == h)
                 t_pb = t_on[j] + np.timedelta64(int(h * 3600), "s") if np.isfinite(h) else None
                 tds[f"PB:{s}"] = t_pb
-                if t_pb is not None:                               # start of the alarming statistic's window
-                    st, n_ = streams[c1], int(nh[c1][0])
-                    i0 = int(np.searchsorted(st.t, t_on[j]))
-                    wstart[f"PB:{s}"] = st.t[i0 + n_ - st.N] if n_ >= st.N else t_on[j]
+                if t_pb is not None:                               # oldest observation used by the alarming statistic
+                    wstart[f"PB:{s}"] = R.window_start(streams[c1], t_on[j], b)   # (truncated results skipped; rev. 5)
                 cand = [x for x in (td_iqc, t_pb) if x is not None]
                 tds[s] = min(cand) if cand else None
             i_on = np.searchsorted(t_pat, t_on[j], "left")

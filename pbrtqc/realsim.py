@@ -203,3 +203,37 @@ def first_alarm_hours(st, t_on, bias: float):  # noqa: F811  (dispatch on stream
     if isinstance(st, AoDStream):
         return _first_alarm_aod(st, t_on, bias)
     return _first_alarm_ma(st, t_on, bias)
+
+
+def window_start(st, t_on, bias: float):
+    """Arrival time of the oldest observation actually used by the statistic at the first alarm after onset
+    (the N most recent results inside the truncation limits, with the error injected), or None if no alarm.
+    Revision 5 (2026-12-05): replaces 'N results back in the untruncated stream', which ignored truncated results."""
+    i0 = int(np.searchsorted(st.t, t_on))
+    i_end = int(np.searchsorted(st.t, t_on + FOLLOW))
+    if i0 >= i_end:
+        return None
+    lo = max(0, i0 - WARM)
+    if isinstance(st, AoDStream):
+        cur = st.cur[lo:i_end].copy()
+        prev = st.prev[lo:i_end].copy()
+        cur[i0 - lo:] *= (1 + bias)
+        prev[st.prev_u[lo:i_end] & (st.t_prev[lo:i_end] >= t_on)] *= (1 + bias)
+        v, lim = _transform(cur - prev, st.kind), st.lim
+    else:
+        v = st.v[lo:i_end].copy()
+        v[i0 - lo:] *= (1 + bias)
+        lim = tuple(x[lo:i_end] if isinstance(x, np.ndarray) else x for x in st.lim)
+    a = E.alarm_mask(E.compute_stat(v, "MA", st.N, lim), st.cl, 2)
+    hit = np.flatnonzero(a[i0 - lo:])
+    if hit.size == 0:
+        return None
+    j = i0 - lo + hit[0]
+    L, U = lim
+    incl = np.ones(v.size, bool)
+    if L is not None:
+        incl &= v >= L
+    if U is not None:
+        incl &= v <= U
+    idx = np.flatnonzero(incl[: j + 1])
+    return st.t[lo + idx[-st.N]] if idx.size >= st.N else st.t[lo]
