@@ -17,15 +17,19 @@ from . import config as C
 RTOL, ATOL = 1e-9, 1e-12
 _W = [f"fusion_whatif_cap{c}_qc{q}" for c in ("0.25", "0.5", "1.0") for q in ("none", "17", "17-1")]
 _S = ["fusion_sens_unit1_final", "fusion_sens_unit1_final_fixed", "fusion_sens_unit2_initial", "fusion_sens_unit1_initial_delay30",
-      "fusion_sens_unit1_initial_delay60", "fusion_sens_unit1_initial_bias0.25", "fusion_sens_unit1_initial_cva1.25"]
+      "fusion_sens_unit1_initial_delay60", "fusion_sens_unit1_initial_bias0.25", "fusion_sens_unit1_initial_cva1.25",
+      "fusion_sens_unit1_initial_qcregular", "fusion_sens_unit1_initial_rulesacross", "fusion_sens_unit1_initial_rulesbasic",
+      "fusion_sens_unit1_initial_delayrand60", "fusion_sens_unit1_initial_delayrand120"]
+_B = [f"fusion_whatif_cap{c}_qcnone_allsys" for c in ("0.1", "0.5", "1.0")]
 MANIFEST = [
     ("対象の記述", ["methods_flow.csv", "methods_subjects.csv", "methods_cohort.csv"]),
     ("設定の選択", ["select_dev.csv", "select_pairs.csv", "validate.csv", "select_dev_final.csv", "select_pairs_final.csv",
                 "validate_final.csv", "select_pairs_noprune.csv", "prune_check.csv"]),
     ("IQC + PBRTQC", ["iqc_totalcv.csv", "fusion.csv", "fusion_trials.npz", "fusion_loo.csv", "fusion_loo_trials.npz"]
-     + [f"{s}.csv" for s in _S] + [f"{w}.csv" for w in _W]),
+     + [f"{s}.csv" for s in _S] + [f"{w}.csv" for w in _W] + [f"{w}.csv" for w in _B]),
     ("確認・補助", ["shadow_concordance.csv", "shadow_monthly.csv", "shadow_2x2.csv", "limit_widths.csv", "parvin_check.csv",
-                "parvin_stages.csv", "fig1_week.csv", "fig1_limits.csv", "loo_summary.csv", "paired_ci.csv", "bias_by_sign.csv"]),
+                "parvin_stages.csv", "fig1_week.csv", "fig1_limits.csv", "loo_summary.csv", "paired_ci.csv", "bias_by_sign.csv",
+                "review_null.csv", "review_enu.csv", "review_iqc_sens.csv", "review_by_sign.csv", "review_burden.csv"]),
 ]
 
 

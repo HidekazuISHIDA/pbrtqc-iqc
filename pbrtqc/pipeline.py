@@ -48,6 +48,16 @@ STEPS = [
      [f"--cap={cap}", f"--items={LOW5}"] + ([f"--extra-qc={qc}"] if qc else []), f"試算：上限 {cap}、追加 QC {qc or 'なし'}")
     for cap in ("0.25", "0.5", "1.0") for qc in ("", "17", "17,1")
 ] + [
+    # revision 5 (external review): IQC model, reordered results, risk versus alarm burden
+    ("sens_qc_regular",    "fusion",  "53_iqc_fusion.py",              ["--qc=regular"],                      "感度：定時 QC のみ"),
+    ("sens_rules_across",  "fusion",  "53_iqc_fusion.py",              ["--rules=across"],                    "感度：4-1s・10x を 2 濃度にまたがって適用"),
+    ("sens_rules_basic",   "fusion",  "53_iqc_fusion.py",              ["--rules=basic"],                     "感度：1-3s/2-2s/R-4s のみ"),
+    ("sens_delayrand60",   "fusion",  "53_iqc_fusion.py",              ["--delay-rand=60"],                   "感度：検体ごとに 0〜60 分の遅れ（順序が入れ替わる）"),
+    ("sens_delayrand120",  "fusion",  "53_iqc_fusion.py",              ["--delay-rand=120"],                  "感度：検体ごとに 0〜120 分の遅れ"),
+] + [
+    (f"burden_{cap}", "fusion", "53_iqc_fusion.py", [f"--cap={cap}", "--allsys", f"--items={LOW5}"], f"警報負担：上限 {cap} で 5 構成")
+    for cap in ("0.1", "0.5", "1.0")
+] + [
     ("shadow",             "checks",  "54_shadow_concordance.py",      [],                                    "実データのシャドー運用と QC 段差の突き合わせ"),
     ("limit_widths",       "checks",  "55_limit_widths.py",            [],                                    "管理限界の幅（Figure 2）"),
     ("parvin",             "checks",  "56_parvin_check.py",            [],                                    "Parvin 式との照合（実データ条件）"),
@@ -56,6 +66,7 @@ STEPS = [
     ("loo_summary",        "checks",  "58_loo_summary.py",             [],                                    "成分除去の要約"),
     ("paired_ci",          "checks",  "58b_paired_ci.py",              [],                                    "対応のある 95% 区間"),
     ("bias_sign",          "checks",  "58c_bias_by_sign.py",           [],                                    "バイアス感度の誤差の向き別"),
+    ("review_extra",       "checks",  "62_review_extra.py",            [],                                    "査読対応の追加集計（背景警報、E(Nu)、IQC モデル、符号別、警報負担）"),
     ("monitor",            "monitor", "60_build_monitor.py",           [],                                    "モニター画面のデータ"),
 ]
 GROUPS = ["prepare", "select", "fusion", "checks", "monitor"]

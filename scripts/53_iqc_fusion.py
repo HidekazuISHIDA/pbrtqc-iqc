@@ -46,6 +46,17 @@ Revision 2026-10-04 (internal review):
     shifted relative to the real QC times), --bias-frac=X (constant bias of X x TEa), --cva-mult=M (CVa x M for
     patient risk and QC).
 
+Revision 2026-12-05 (external review, Codex):
+  * every run also reports e_nu = dPE x mean number of results from onset to detection (no recall; Parvin's E(Nu)),
+    and bg_share = share of detections at which the first alarming PBRTQC component would have alarmed at the same
+    time without the injected error (null control on the same onsets; background alarm, not error-specific);
+  * --qc=regular    IQC on the regular (scheduled) QC events only, extra events after corrective action dropped;
+  * --rules=across  4-1s and 10x also applied across the two levels (last 2 / 5 events x 2 levels), as in Westgard's
+                    across-material application; --rules=basic  1-3s/2-2s/R-4s only;
+  * --delay-rand=M  each specimen becomes available after a delay drawn uniformly from 0-M minutes (deterministic
+                    per specimen), so patient results are REORDERED relative to each other and to the QC times;
+  * --allsys        with --cap, evaluate all five PBRTQC configurations (risk versus validation-year alarm burden).
+
 Outputs (aggregates only): outputs/tables/iqc_totalcv.csv, outputs/tables/fusion.csv
 """
 import sys
@@ -70,12 +81,17 @@ EXTRA_QC = [int(h) for h in ARGS["extra-qc"].split(",")] if "extra-qc" in ARGS e
 ITEMS = ARGS["items"].split(",") if "items" in ARGS else spec.ITEMS
 WHATIF = bool({"cap", "extra-qc"} & set(ARGS))   # --items alone only restricts the items
 LOO = "--loo" in sys.argv
+QCSET = ARGS.get("qc", "all")
+RULES = ARGS.get("rules", "default")
+DELAY_RAND = int(ARGS.get("delay-rand", 0))
+ALLSYS = "--allsys" in sys.argv
 DELAY = int(ARGS.get("delay", 0))                 # minutes
 BIAS_FRAC = float(ARGS.get("bias-frac", 0))
 CVA_MULT = float(ARGS.get("cva-mult", 1))
 LOW5 = ["Na", "ALB", "Cl", "Ca", "Mg"]
-SENS = UNIT != 1 or lis.VALUE != "initial" or DELAY or BIAS_FRAC or CVA_MULT != 1
-SYSTEMS = ["aod+even+out"] if WHATIF or LOO else ["aod+even+out", "aod+out", "even+out", "in+out", "pooled"]
+SENS = UNIT != 1 or lis.VALUE != "initial" or DELAY or BIAS_FRAC or CVA_MULT != 1 or QCSET != "all" \
+    or RULES != "default" or DELAY_RAND
+SYSTEMS = ["aod+even+out"] if (WHATIF and not ALLSYS) or LOO else ["aod+even+out", "aod+out", "even+out", "in+out", "pooled"]
 HIST = 10
 S = spec.load()
 FIXED = "--fixed-settings" in sys.argv          # final values evaluated with the settings chosen on initial values
@@ -95,15 +111,35 @@ def build(key, d, dtabs, item):
     return R.make_aod_stream(dtabs[int(trunc[1:])], "none", N, unit=UNIT, kind="even")
 
 
+def violates(z):
+    if RULES == "basic":
+        return iqc._violates(z, ("1-3s", "2-2s", "R-4s"))
+    if iqc._violates(z, iqc.RULE_SET_DEFAULT):
+        return True
+    if RULES == "across":                       # across levels: 4 values (2 events x 2 levels), 10 values (5 x 2)
+        for n_ev, thr in ((2, 1.0), (5, 0.0)):
+            if z.shape[0] >= n_ev:
+                q = z[-n_ev:].ravel()
+                if np.all(q > thr) or np.all(q < -thr):
+                    return True
+    return False
+
+
 def iqc_detect(ev_t, t_on, zL, zH, sL, sH):
     """Time of the first Westgard rejection after onset, or None. zL/zH: HIST + len(ev_t) in-control draws."""
     z = np.column_stack([zL, zH])
     z[HIST:, 0] += sL
     z[HIST:, 1] += sH
     for i in range(len(ev_t)):
-        if iqc._violates(z[: HIST + i + 1], iqc.RULE_SET_DEFAULT):
+        if violates(z[: HIST + i + 1]):
             return ev_t[i]
     return None
+
+
+def spec_delay(sid, m):
+    """Deterministic per-specimen delay, uniform on [0, m) minutes."""
+    h = (pd.util.hash_array(np.asarray(sid).astype(str)) % np.uint64(10**6)).astype(float) / 1e6
+    return pd.to_timedelta(h * m, unit="min")
 
 
 for it in ITEMS:
@@ -113,7 +149,7 @@ for it in ITEMS:
     cv = {kk: (vv * CVA_MULT if kk in ("L", "H", "mean") else vv) for kk, vv in cv.items()}
     cva = cv["mean"]
     sched = M.schedule(it, UNIT)
-    ev_all = sched["time"].to_numpy()
+    ev_all = (sched.loc[sched["regular"], "time"] if QCSET == "regular" else sched["time"]).to_numpy()
     if EXTRA_QC:
         days = pd.date_range("2023-01-01", "2025-12-31")
         extra = np.concatenate([(days + pd.Timedelta(hours=h)).to_numpy() for h in EXTRA_QC])
@@ -131,6 +167,11 @@ for it in ITEMS:
     if DELAY:                                  # results available DELAY minutes after arrival
         for x in (d, d_all):
             x["arrival"] = x["arrival"] + pd.Timedelta(minutes=DELAY)
+    if DELAY_RAND:                             # specimen-specific delays: results are reordered
+        d["arrival"] = d["arrival"] + spec_delay(d["sid"], DELAY_RAND)
+        d_all["arrival"] = d_all["arrival"] + spec_delay(d_all["sid"], DELAY_RAND)
+        d = d.sort_values(["arrival", "acc"]).reset_index(drop=True)
+        d_all = d_all.sort_values(["arrival", "acc"]).reset_index(drop=True)
     dtabs = {G: R.delta_table(d_all, unit=UNIT, lookback=G) for G in R.AOD_LOOKBACK}
     t_pat = d["arrival"].to_numpy()
     ok = ((d["date"] >= R.VAL[0]) & (d["date"] <= pd.Timestamp(R.VAL[1]) - pd.Timedelta(days=14))).to_numpy()
@@ -153,6 +194,7 @@ for it in ITEMS:
     # QC events in each trial's window + in-control history draws (shared by all systems and k)
     win = [(np.searchsorted(ev_all, t, "right"), np.searchsorted(ev_all, t + R.FOLLOW, "right")) for t in t_on]
     zdraw = [rng.normal(0, 1, (HIST + b - a, 2)) for a, b in win]
+    h0 = [{c: R.first_alarm_hours(streams[c], t, 0.0)[1] for c in streams} for t in t_on]   # null control
 
     for k in KS:
         bias = k * tea
@@ -163,6 +205,8 @@ for it in ITEMS:
         dpe = float(dpe_t.mean())
         det = {s: np.full(N_TRIALS, np.inf) for s in ["IQC"] + SYSEVAL + [f"PB:{s}" for s in SYSEVAL]}
         finals = {s: np.zeros(N_TRIALS) for s in det}
+        until = {s: np.zeros(N_TRIALS) for s in det}
+        bg = {s: np.zeros(N_TRIALS, bool) for s in det}
         for j in range(N_TRIALS):
             b = signs[j] * bias
             a0, a1 = win[j]
@@ -174,6 +218,7 @@ for it in ITEMS:
             for s in SYSEVAL:
                 c1 = min(comps[s], key=lambda c: hc[c])            # first alarming component
                 h = hc[c1]
+                bg[s][j] = bg[f"PB:{s}"][j] = bool(np.isfinite(h) and h0[j][c1] == h)
                 t_pb = t_on[j] + np.timedelta64(int(h * 3600), "s") if np.isfinite(h) else None
                 tds[f"PB:{s}"] = t_pb
                 if t_pb is not None:                               # start of the alarming statistic's window
@@ -187,6 +232,9 @@ for it in ITEMS:
                 end = td if td is not None else t_on[j] + R.FOLLOW
                 if td is not None:
                     det[s][j] = (td - t_on[j]) / np.timedelta64(1, "h")
+                until[s][j] = max(0, np.searchsorted(t_pat, end, "left") - i_on)
+                if s in SYSEVAL and td is not None and td != tds.get(f"PB:{s}"):
+                    bg[s][j] = False                               # detected by IQC first
                 if s.startswith("PB:"):                            # no IQC: review back to the window start
                     bound = wstart[s] if td is not None else end
                     finals[s][j] = max(0, np.searchsorted(t_pat, bound, "left") - i_on)
@@ -201,21 +249,25 @@ for it in ITEMS:
             fd, fv = far.get(base, (np.nan, np.nan)) if s != "IQC" else (np.nan, np.nan)
             rows.append(dict(item=it, system=s, k=k, unit=UNIT, value=lis.VALUE, far_dev_wk=fd, rate_val_wk=fv,
                              dpe=dpe, b0=b0, mean_finals=float(finals[s].mean()),
-                             e_nuf=float((dpe_t * finals[s]).mean()), det_rate=float(np.isfinite(h).mean()),
+                             e_nuf=float((dpe_t * finals[s]).mean()), e_nu=float((dpe_t * until[s]).mean()),
+                             bg_share=float(bg[s][np.isfinite(h)].mean()) if np.isfinite(h).any() else np.nan,
+                             det_rate=float(np.isfinite(h).mean()),
                              med_hours=float(np.median(h)), p_det_24h=float((h <= 24).mean()),
                              p90_hours=float(np.quantile(h, 0.9, method="inverted_cdf"))))   # inf = >10 % undetected
             if it in LOW5:
-                trials[f"{it}|{s}|{k}"] = np.stack([dpe_t * finals[s], h]).astype("float32")
+                trials[f"{it}|{s}|{k}"] = np.stack([dpe_t * finals[s], h, dpe_t * until[s]]).astype("float32")
     print(it, flush=True)
 
 name = "fusion_eqa" if EQA else "fusion"
 if SENS:
     name = f"fusion_sens_unit{UNIT}_{lis.VALUE}" + (f"_delay{DELAY}" if DELAY else "") + \
-        (f"_bias{BIAS_FRAC:g}" if BIAS_FRAC else "") + (f"_cva{CVA_MULT:g}" if CVA_MULT != 1 else "") + ("_fixed" if FIXED else "")
+        (f"_bias{BIAS_FRAC:g}" if BIAS_FRAC else "") + (f"_cva{CVA_MULT:g}" if CVA_MULT != 1 else "") + ("_fixed" if FIXED else "") + \
+        (f"_qc{QCSET}" if QCSET != "all" else "") + (f"_rules{RULES}" if RULES != "default" else "") + \
+        (f"_delayrand{DELAY_RAND}" if DELAY_RAND else "")
 if LOO:
     name = "fusion_loo"
 if WHATIF:
-    name = f"fusion_whatif_cap{CAP}_qc{'-'.join(map(str, EXTRA_QC)) or 'none'}"
+    name = f"fusion_whatif_cap{CAP}_qc{'-'.join(map(str, EXTRA_QC)) or 'none'}" + ("_allsys" if ALLSYS else "")
     pd.DataFrame(cv_rows).to_csv(C.TABLES / f"{name}_iqc.csv", index=False)
 elif SENS:
     pd.DataFrame(cv_rows).to_csv(C.TABLES / f"{name}_iqc.csv", index=False)

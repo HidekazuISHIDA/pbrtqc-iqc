@@ -31,7 +31,7 @@ Or open the folder in VS Code and run `notebooks/00_setup.ipynb` … `06_verify.
 |---|---|
 | `pbrtqc/config.py` | Profile `demo` (synthetic, `work_demo/`) or `real` (paths in `pbrtqc.local.json`, never committed; results in `work/`) |
 | `pbrtqc/pipeline.py` | Runs all steps in a fixed order and writes a run log (code version, package versions, timings, SHA-256 of inputs) |
-| `pbrtqc/verify.py` | Cell-by-cell comparison of 43 result tables with reference tables (relative tolerance 1e-9) |
+| `pbrtqc/verify.py` | Cell-by-cell comparison of 56 result tables with reference tables (relative tolerance 1e-9) |
 | `pbrtqc/lis.py`, `pbrtqc/iqc_data.py` | Loaders for the LIS and IQC exports (.xlsx, or .csv with the same columns); IDs replaced by sequential keys |
 | `pbrtqc/realsim.py`, `engine.py` | Patient streams, truncated moving average, average of patient deltas (AoD), even check, control limits, alarm episodes |
 | `pbrtqc/iqc.py`, `iqc_model.py`, `risk.py` | Westgard multirule, QC events, robust CV, Parvin's E(Nuf) |
@@ -39,6 +39,7 @@ Or open the folder in VS Code and run `notebooks/00_setup.ipynb` … `06_verify.
 | `scripts/52`–`52c` | Setting selection in 2023–2024 under an alarm limit, validation in 2025, exhaustive-search check |
 | `scripts/53` | IQC + PBRTQC simulation: detection time, MaxE(Nuf), component removal, sensitivity and what-if analyses |
 | `scripts/54`–`58c` | Shadow operation, limit widths, checks against Parvin's formula, Figure 1 data, paired intervals, bias by sign |
+| `scripts/62_review_extra.py` | Revision 5: background alarms (null control), E(Nu) without review, IQC-model and random-delay sensitivity, results by error sign, risk versus alarm burden |
 | `scripts/60`, `monitor/index.html` | Monitoring screen (single file, no external libraries) |
 | `notebooks/` | The same steps as Jupyter notebooks with Japanese explanations |
 | `reference/demo_tables/` | Result tables of the synthetic data (reference for the demo verification) |
