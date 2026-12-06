@@ -15,6 +15,19 @@ TRUNCS = ["ref", "2.5-97.5", "none"]
 NS = [20, 50, 100, 200]
 MERGE_H = 8.0
 FOLLOW = np.timedelta64(7, "D")
+# Sensitivity (2026-12-06, external review): when not None, results with the injected error are reported at this number of
+# decimals (the LIS precision), so that e.g. the sign of a within-patient difference reflects only visible changes. Recorded values
+# are already rounded, so the unrounded value is reconstructed as recorded + u x step (u uniform within +-half a step, fixed per
+# position), the error is applied, and the result is rounded again; without error this returns the recorded value exactly.
+ROUND = None
+_DITHER = np.random.default_rng(20261206).uniform(-0.499, 0.499, 1 << 20)
+
+
+def _inject(a: np.ndarray, bias: float, idx=None, key: int = 0) -> np.ndarray:
+    if ROUND is None:
+        return a * (1 + bias)
+    u = _DITHER[(np.asarray(idx) + key * 524287) % _DITHER.size]
+    return np.round((a + u * 10.0 ** -ROUND) * (1 + bias), ROUND)
 WARM = 1000
 TEA_PROVISIONAL = {"Mg": 0.0385}   # EFLM BV DB desirable, confirmed by the user 2026-10-01 (HANDOVER A-10)
 
@@ -97,7 +110,7 @@ def first_alarm_hours(st: Stream, t_on, bias: float):
         return np.inf, np.inf
     lo = max(0, i0 - WARM)
     seg = st.v[lo:i_end].copy()
-    seg[i0 - lo:] *= (1 + bias)
+    seg[i0 - lo:] = _inject(seg[i0 - lo:], bias, np.arange(i0, i_end))
     lim = tuple(x[lo:i_end] if isinstance(x, np.ndarray) else x for x in st.lim)
     a = E.alarm_mask(E.compute_stat(seg, "MA", st.N, lim), st.cl, 2)[i0 - lo:]
     hit = np.flatnonzero(a)
@@ -186,9 +199,9 @@ def _first_alarm_aod(st: AoDStream, t_on, bias: float):
     lo = max(0, i0 - WARM)
     cur = st.cur[lo:i_end].copy()
     prev = st.prev[lo:i_end].copy()
-    cur[i0 - lo:] *= (1 + bias)
+    cur[i0 - lo:] = _inject(cur[i0 - lo:], bias, np.arange(i0, i_end))
     hit_prev = st.prev_u[lo:i_end] & (st.t_prev[lo:i_end] >= t_on)
-    prev[hit_prev] *= (1 + bias)
+    prev[hit_prev] = _inject(prev[hit_prev], bias, lo + np.flatnonzero(hit_prev), key=1)
     a = E.alarm_mask(E.compute_stat(_transform(cur - prev, st.kind), "MA", st.N, st.lim), st.cl, 2)[i0 - lo:]
     hit = np.flatnonzero(a)
     if hit.size == 0:
@@ -217,12 +230,13 @@ def window_start(st, t_on, bias: float):
     if isinstance(st, AoDStream):
         cur = st.cur[lo:i_end].copy()
         prev = st.prev[lo:i_end].copy()
-        cur[i0 - lo:] *= (1 + bias)
-        prev[st.prev_u[lo:i_end] & (st.t_prev[lo:i_end] >= t_on)] *= (1 + bias)
+        cur[i0 - lo:] = _inject(cur[i0 - lo:], bias, np.arange(i0, i_end))
+        hp = st.prev_u[lo:i_end] & (st.t_prev[lo:i_end] >= t_on)
+        prev[hp] = _inject(prev[hp], bias, lo + np.flatnonzero(hp), key=1)
         v, lim = _transform(cur - prev, st.kind), st.lim
     else:
         v = st.v[lo:i_end].copy()
-        v[i0 - lo:] *= (1 + bias)
+        v[i0 - lo:] = _inject(v[i0 - lo:], bias, np.arange(i0, i_end))
         lim = tuple(x[lo:i_end] if isinstance(x, np.ndarray) else x for x in st.lim)
     a = E.alarm_mask(E.compute_stat(v, "MA", st.N, lim), st.cl, 2)
     hit = np.flatnonzero(a[i0 - lo:])

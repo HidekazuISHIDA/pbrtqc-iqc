@@ -19,7 +19,8 @@ _W = [f"fusion_whatif_cap{c}_qc{q}" for c in ("0.25", "0.5", "1.0") for q in ("n
 _S = ["fusion_sens_unit1_final", "fusion_sens_unit1_final_fixed", "fusion_sens_unit2_initial", "fusion_sens_unit1_initial_delay30",
       "fusion_sens_unit1_initial_delay60", "fusion_sens_unit1_initial_bias0.25", "fusion_sens_unit1_initial_cva1.25",
       "fusion_sens_unit1_initial_qcregular", "fusion_sens_unit1_initial_rulesacross", "fusion_sens_unit1_initial_rulesbasic",
-      "fusion_sens_unit1_initial_delayrand60", "fusion_sens_unit1_initial_delayrand120"]
+      "fusion_sens_unit1_initial_delayrand60", "fusion_sens_unit1_initial_delayrand120", "fusion_sens_unit1_initial_rounded",
+      "fusion_loo_rounded"]
 _B = [f"fusion_whatif_cap{c}_qcnone_allsys" for c in ("0.1", "0.5", "1.0")]
 MANIFEST = [
     ("対象の記述", ["methods_flow.csv", "methods_subjects.csv", "methods_cohort.csv"]),

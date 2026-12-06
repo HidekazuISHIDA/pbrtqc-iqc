@@ -54,6 +54,9 @@ STEPS = [
     ("sens_rules_basic",   "fusion",  "53_iqc_fusion.py",              ["--rules=basic"],                     "感度：1-3s/2-2s/R-4s のみ"),
     ("sens_delayrand60",   "fusion",  "53_iqc_fusion.py",              ["--delay-rand=60"],                   "感度：検体ごとに 0〜60 分の遅れ（順序が入れ替わる）"),
     ("sens_delayrand120",  "fusion",  "53_iqc_fusion.py",              ["--delay-rand=120"],                  "感度：検体ごとに 0〜120 分の遅れ"),
+    # 2026-12-06 (external review): results with the injected error rounded to the reported precision
+    ("sens_rounded",       "fusion",  "53_iqc_fusion.py",              ["--round-reported"],                  "感度：誤差を入れた値を報告桁数に丸める"),
+    ("loo_rounded",        "fusion",  "53_iqc_fusion.py",              ["--loo", "--round-reported"],         "感度：報告桁数に丸めて成分を 1 つずつ除く"),
 ] + [
     (f"burden_{cap}", "fusion", "53_iqc_fusion.py", [f"--cap={cap}", "--allsys", f"--items={LOW5}"], f"警報負担：上限 {cap} で 5 構成")
     for cap in ("0.1", "0.5", "1.0")

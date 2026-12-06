@@ -4,7 +4,8 @@ Outputs (aggregates only, outputs/tables/):
   review_null.csv       share of detections that were background alarms (same alarm without the injected error), 1 x TEa
   review_enu.csv        MaxE(Nuf) (recall to the last accepted QC) and MaxE(Nu) (no recall) by analyte, IQC vs IQC + PBRTQC
   review_iqc_sens.csv   IQC-model sensitivity: scheduled QC only, Westgard across levels, 1-3s/2-2s/R-4s only, and
-                        specimen-specific random delays (0-60 / 0-120 min, results reordered)
+                        specimen-specific random delays (0-60 / 0-120 min, results reordered), and results with the injected
+                        error rounded to the reported precision (2026-12-06)
   review_by_sign.csv    MaxE(Nuf) and median detection time by error sign (main run, five low-sigma analytes)
   review_burden.csv     MaxE(Nuf) versus validation-year alarm rate for the five configurations selected under
                         development-period caps of 0.1, 0.25, 0.5 and 1.0 alarms per week (five low-sigma analytes)
@@ -49,7 +50,8 @@ runs = {"primary": "fusion", "scheduled QC only": "fusion_sens_unit1_initial_qcr
         "Westgard across levels": "fusion_sens_unit1_initial_rulesacross",
         "1-3s/2-2s/R-4s only": "fusion_sens_unit1_initial_rulesbasic",
         "random delay 0-60 min": "fusion_sens_unit1_initial_delayrand60",
-        "random delay 0-120 min": "fusion_sens_unit1_initial_delayrand120"}
+        "random delay 0-120 min": "fusion_sens_unit1_initial_delayrand120",
+        "reported precision": "fusion_sens_unit1_initial_rounded"}
 rows = []
 for lab, f in runs.items():
     d = pd.read_csv(T / f"{f}.csv")

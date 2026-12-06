@@ -85,12 +85,13 @@ QCSET = ARGS.get("qc", "all")
 RULES = ARGS.get("rules", "default")
 DELAY_RAND = int(ARGS.get("delay-rand", 0))
 ALLSYS = "--allsys" in sys.argv
+ROUND_REP = "--round-reported" in sys.argv     # round results with the injected error to the reported precision
 DELAY = int(ARGS.get("delay", 0))                 # minutes
 BIAS_FRAC = float(ARGS.get("bias-frac", 0))
 CVA_MULT = float(ARGS.get("cva-mult", 1))
 LOW5 = ["Na", "ALB", "Cl", "Ca", "Mg"]
 SENS = UNIT != 1 or lis.VALUE != "initial" or DELAY or BIAS_FRAC or CVA_MULT != 1 or QCSET != "all" \
-    or RULES != "default" or DELAY_RAND
+    or RULES != "default" or DELAY_RAND or ROUND_REP
 SYSTEMS = ["aod+even+out"] if (WHATIF and not ALLSYS) or LOO else ["aod+even+out", "aod+out", "even+out", "in+out", "pooled"]
 HIST = 10
 S = spec.load()
@@ -172,6 +173,9 @@ for it in ITEMS:
         d_all["arrival"] = d_all["arrival"] + spec_delay(d_all["sid"], DELAY_RAND)
         d = d.sort_values(["arrival", "acc"]).reset_index(drop=True)
         d_all = d_all.sort_values(["arrival", "acc"]).reset_index(drop=True)
+    if ROUND_REP:                              # reported precision = fewest decimals that represent every recorded result
+        _v = d_all["value"].dropna().to_numpy(float)
+        R.ROUND = next(k for k in range(6) if np.allclose(_v, np.round(_v, k), atol=1e-9))
     dtabs = {G: R.delta_table(d_all, unit=UNIT, lookback=G) for G in R.AOD_LOOKBACK}
     t_pat = d["arrival"].to_numpy()
     ok = ((d["date"] >= R.VAL[0]) & (d["date"] <= pd.Timestamp(R.VAL[1]) - pd.Timedelta(days=14))).to_numpy()
@@ -261,9 +265,9 @@ if SENS:
     name = f"fusion_sens_unit{UNIT}_{lis.VALUE}" + (f"_delay{DELAY}" if DELAY else "") + \
         (f"_bias{BIAS_FRAC:g}" if BIAS_FRAC else "") + (f"_cva{CVA_MULT:g}" if CVA_MULT != 1 else "") + ("_fixed" if FIXED else "") + \
         (f"_qc{QCSET}" if QCSET != "all" else "") + (f"_rules{RULES}" if RULES != "default" else "") + \
-        (f"_delayrand{DELAY_RAND}" if DELAY_RAND else "")
+        (f"_delayrand{DELAY_RAND}" if DELAY_RAND else "") + ("_rounded" if ROUND_REP else "")
 if LOO:
-    name = "fusion_loo"
+    name = "fusion_loo" + ("_rounded" if ROUND_REP else "")
 if WHATIF:
     name = f"fusion_whatif_cap{CAP}_qc{'-'.join(map(str, EXTRA_QC)) or 'none'}" + ("_allsys" if ALLSYS else "")
     pd.DataFrame(cv_rows).to_csv(C.TABLES / f"{name}_iqc.csv", index=False)

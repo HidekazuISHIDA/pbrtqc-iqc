@@ -31,7 +31,7 @@ Or open the folder in VS Code and run `notebooks/00_setup.ipynb` … `06_verify.
 |---|---|
 | `pbrtqc/config.py` | Profile `demo` (synthetic, `work_demo/`) or `real` (paths in `pbrtqc.local.json`, never committed; results in `work/`) |
 | `pbrtqc/pipeline.py` | Runs all steps in a fixed order and writes a run log (code version, package versions, timings, SHA-256 of inputs) |
-| `pbrtqc/verify.py` | Cell-by-cell comparison of 56 result tables with reference tables (relative tolerance 1e-9) |
+| `pbrtqc/verify.py` | Cell-by-cell comparison of 58 result tables with reference tables (relative tolerance 1e-9) |
 | `pbrtqc/lis.py`, `pbrtqc/iqc_data.py` | Loaders for the LIS and IQC exports (.xlsx, or .csv with the same columns); IDs replaced by sequential keys |
 | `pbrtqc/realsim.py`, `engine.py` | Patient streams, truncated moving average, average of patient deltas (AoD), even check, control limits, alarm episodes |
 | `pbrtqc/iqc.py`, `iqc_model.py`, `risk.py` | Westgard multirule, QC events, robust CV, Parvin's E(Nuf) |
